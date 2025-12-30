@@ -120,15 +120,23 @@
     <!-- Node dots -->
     {#each nodes as node}
       {@const pos = getMinimapNodePos(node)}
-      {@const colors = { extractor: '#f59e0b', assembler: '#3b82f6', splitter: '#a855f7' }}
-      <rect
-        x={pos.x}
-        y={pos.y}
-        width="8"
-        height="6"
-        fill={colors[node.type] || '#64748b'}
-        rx="1"
-      />
+      {@const colors = { extractor: '#f59e0b', assembler: '#3b82f6', splitter: '#a855f7', depot: '#22c55e', lab: '#06b6d4', junction: '#64748b', foundry: '#ef4444' }}
+      {#if node.type === 'junction'}
+        <!-- Junction shown as small splitter shape -->
+        <polygon
+          points="{pos.x},{pos.y + 3} {pos.x + 5},{pos.y} {pos.x + 5},{pos.y + 6}"
+          fill={colors[node.type]}
+        />
+      {:else}
+        <rect
+          x={pos.x}
+          y={pos.y}
+          width="8"
+          height="6"
+          fill={colors[node.type] || '#64748b'}
+          rx="1"
+        />
+      {/if}
     {/each}
 
     <!-- Viewport rectangle -->

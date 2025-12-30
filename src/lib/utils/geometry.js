@@ -14,6 +14,35 @@ export function calculateCurvePath(x1, y1, x2, y2) {
 }
 
 /**
+ * Get a point along a cubic bezier curve at progress t (0 to 1)
+ */
+export function getPointOnCurve(from, to, t) {
+  const x1 = from.x;
+  const y1 = from.y;
+  const x2 = to.x;
+  const y2 = to.y;
+
+  // Control points (same as calculateCurvePath)
+  const dx = Math.abs(x2 - x1) * 0.5;
+  const cx1 = x1 + dx;
+  const cy1 = y1;
+  const cx2 = x2 - dx;
+  const cy2 = y2;
+
+  // Cubic bezier formula
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const mt3 = mt2 * mt;
+  const t2 = t * t;
+  const t3 = t2 * t;
+
+  return {
+    x: mt3 * x1 + 3 * mt2 * t * cx1 + 3 * mt * t2 * cx2 + t3 * x2,
+    y: mt3 * y1 + 3 * mt2 * t * cy1 + 3 * mt * t2 * cy2 + t3 * y2
+  };
+}
+
+/**
  * Convert screen coordinates to world coordinates accounting for zoom and pan
  */
 export function screenToWorld(screenX, screenY, viewport, canvasRect) {

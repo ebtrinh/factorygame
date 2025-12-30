@@ -38,7 +38,7 @@ body {
 .connection-line {
   fill: none;
   stroke: #334155;
-  stroke-width: 6;
+  stroke-width: 4;
   stroke-linecap: round;
   cursor: pointer;
   pointer-events: all;
@@ -49,10 +49,12 @@ body {
   stroke: #ef4444 !important;
 }
 
-.connection-line.active {
+/* Only the preview line while dragging should be animated */
+.connection-line.preview {
   stroke: #f59e0b;
   stroke-dasharray: 8, 4;
   animation: flow 1s linear infinite;
+  pointer-events: none;
 }
 
 @keyframes flow {
