@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Automata Forge - Factory Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-grid: #0f172a;
+            --dot-color: #1e293b;
+        }
+        body {
+            overflow: hidden;
+            user-select: none;
+            background-color: #020617;
+        }
+        .canvas-grid {
+            background-color: var(--bg-grid);
+            background-image: 
+                linear-gradient(var(--dot-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--dot-color) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+        #viewport {
+            transform-origin: 0 0;
+            will-change: transform;
+        }
+        .node {
+            touch-action: none;
+            cursor: grab;
+        }
+        .node:active {
+            cursor: grabbing;
+        }
+        .port {
+            width: 14px;
+            height: 14px;
+            border-radius: 2px;
+            background: #475569;
+            border: 2px solid #0f172a;
+            transition: all 0.2s;
+            cursor: crosshair;
+        }
+        .port:hover {
+            transform: scale(1.2);
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+        .connection-line {
+            fill: none;
+            stroke: #334155;
+            stroke-width: 6;
+            stroke-linecap: round;
+            cursor: pointer;
+            pointer-events: all;
+            transition: stroke 0.2s;
+        }
+        .connection-line:hover {
+            stroke: #ef4444 !important;
+        }
+        .connection-line.active {
+            stroke: #f59e0b;
+            stroke-dasharray: 8, 4;
+            animation: flow 1s linear infinite;
+        }
+        @keyframes flow {
+            to { stroke-dashoffset: -12; }
+        }
+        /* Industrial Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="text-slate-200 h-screen w-screen flex flex-col font-mono">
+
+    <!-- Header / Control Deck -->
+    <header class="bg-slate-900 border-b border-slate-700 px-6 py-3 flex justify-between items-center z-50 shadow-2xl">
+        <div class="flex items-center gap-3">
+            <div class="bg-amber-500 p-2 rounded shadow-[0_0_15px_rgba(245,158,11,0.4)]">
+                <svg class="w-6 h-6 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-black text-amber-500 tracking-tighter uppercase italic">Automata Forge</h1>
+                <p class="text-[10px] text-slate-500 uppercase tracking-[0.2em]">Factory OS v4.2 // Sector 7G</p>
+            </div>
+        </div>
+        <div class="flex gap-4 items-center">
+            <div class="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded border border-slate-700">
+                <span class="text-[10px] text-slate-500 uppercase">Zoom</span>
+                <span id="zoom-level" class="text-xs font-bold text-amber-500 min-w-[40px]">100%</span>
+            </div>
+            <div class="h-6 w-px bg-slate-700"></div>
+            <button onclick="clearCanvas()" class="px-4 py-2 text-xs font-bold text-slate-400 hover:text-red-400 border border-slate-700 hover:border-red-900/50 rounded uppercase transition bg-slate-800/50">Scrap Factory</button>
+            <button onclick="exportJSON()" class="px-4 py-2 text-xs font-bold bg-amber-600 text-slate-900 hover:bg-amber-500 rounded shadow-[0_0_10px_rgba(245,158,11,0.3)] uppercase transition">Save Blueprint</button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        <!-- Sidebar / Module Bay -->
+        <aside class="w-72 bg-slate-900 border-r border-slate-700 p-4 flex flex-col gap-6 z-40">
+            <div>
+                <h2 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <span class="w-2 h-2 bg-amber-500 rounded-full animate-pulse"></span>
+                    Available Modules
+                </h2>
+                <div class="space-y-3">
+                    <div draggable="true" ondragstart="handleDragStart(event, 'extractor')" 
+                         class="group flex items-center gap-3 p-3 rounded border border-slate-700 bg-slate-800/50 cursor-move hover:border-amber-500/50 hover:bg-slate-800 transition">
+                        <div class="bg-amber-600 p-2 rounded text-slate-900">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-200 uppercase tracking-tight">Extractor</p>
+                            <p class="text-[9px] text-slate-500 leading-none mt-1">Gathers Raw Matter</p>
+                        </div>
+                    </div>
+
+                    <div draggable="true" ondragstart="handleDragStart(event, 'assembler')" 
+                         class="group flex items-center gap-3 p-3 rounded border border-slate-700 bg-slate-800/50 cursor-move hover:border-blue-500/50 hover:bg-slate-800 transition">
+                        <div class="bg-blue-600 p-2 rounded text-slate-900">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-200 uppercase tracking-tight">Assembler</p>
+                            <p class="text-[9px] text-slate-500 leading-none mt-1">Processes Resources</p>
+                        </div>
+                    </div>
+
+                    <div draggable="true" ondragstart="handleDragStart(event, 'splitter')" 
+                         class="group flex items-center gap-3 p-3 rounded border border-slate-700 bg-slate-800/50 cursor-move hover:border-purple-500/50 hover:bg-slate-800 transition">
+                        <div class="bg-purple-600 p-2 rounded text-slate-900">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-slate-200 uppercase tracking-tight">Splitter</p>
+                            <p class="text-[9px] text-slate-500 leading-none mt-1">Routes Logistics</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-auto border-t border-slate-800 pt-4">
+                <div class="flex flex-col gap-2 text-[10px] text-slate-500 uppercase tracking-tighter">
+                    <div class="flex justify-between"><span>Nav: Right-Click Drag</span></div>
+                    <div class="flex justify-between"><span>Zoom: Mouse Wheel</span></div>
+                    <div class="flex justify-between text-red-400"><span>Cut Belt: Click Line</span></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Factory Floor -->
+        <main id="canvas" class="flex-1 relative canvas-grid overflow-hidden outline-none" 
+              tabindex="0"
+              ondragover="event.preventDefault()" 
+              ondrop="handleDrop(event)">
+            
+            <div id="viewport" class="absolute inset-0">
+                <svg id="svg-layer" class="absolute inset-0 pointer-events-none w-[5000px] h-[5000px]">
+                    <g id="connections-group"></g>
+                    <path id="active-line" class="connection-line active hidden" d="" />
+                </svg>
+                <div id="nodes-container" class="absolute inset-0"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- UI Feedback -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 font-bold px-6 py-2 rounded shadow-2xl transition-all opacity-0 translate-y-10 z-[100] pointer-events-none text-xs uppercase tracking-widest">
+        Module Deployed
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const viewport = document.getElementById('viewport');
+        const nodesContainer = document.getElementById('nodes-container');
+        const connectionsGroup = document.getElementById('connections-group');
+        const activeLine = document.getElementById('active-line');
+        const toast = document.getElementById('toast');
+        const zoomLabel = document.getElementById('zoom-level');
+
+        let nodes = [];
+        let connections = [];
+        let draggingNode = null;
+        let dragOffset = { x: 0, y: 0 };
+        let linkingPort = null;
+
+        // View State
+        let scale = 1;
+        let panX = 0;
+        let panY = 0;
+        let isPanning = false;
+
+        function updateViewportTransform() {
+            viewport.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+            zoomLabel.innerText = `${Math.round(scale * 100)}%`;
+        }
+
+        // --- Panning & Zooming ---
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            const newScale = Math.max(0.2, Math.min(3, scale * delta));
+            
+            // Zoom towards mouse position
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            // Calculate world mouse position before zoom
+            const worldX = (mouseX - panX) / scale;
+            const worldY = (mouseY - panY) / scale;
+
+            scale = newScale;
+            
+            // Adjust pan to keep world position under mouse
+            panX = mouseX - worldX * scale;
+            panY = mouseY - worldY * scale;
+
+            updateViewportTransform();
+        }, { passive: false });
+
+        canvas.addEventListener('mousedown', (e) => {
+            // Right click or Middle click to pan
+            if (e.button === 2 || e.button === 1) {
+                isPanning = true;
+                canvas.style.cursor = 'grabbing';
+                e.preventDefault();
+            }
+        });
+
+        // Prevent context menu on right click for panning
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        // --- Interaction Handlers ---
+
+        function handleDragStart(e, type) {
+            e.dataTransfer.setData('nodeType', type);
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const type = e.dataTransfer.getData('nodeType');
+            const rect = canvas.getBoundingClientRect();
+            
+            // Account for zoom and pan to drop at correct world position
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            const worldX = (mouseX - panX) / scale;
+            const worldY = (mouseY - panY) / scale;
+
+            // Snap to 20px grid
+            const x = Math.round((worldX - 80) / 20) * 20;
+            const y = Math.round((worldY - 40) / 20) * 20;
+            
+            if (type) createNode(type, x, y);
+        }
+
+        function createNode(type, x, y, id = null) {
+            const nodeId = id || 'mod_' + Math.random().toString(36).substr(2, 5);
+            const titles = { extractor: 'Raw Extractor', assembler: 'Main Assembler', splitter: 'Logic Splitter' };
+            const nodeData = { id: nodeId, type, x, y, title: titles[type] };
+
+            nodes.push(nodeData);
+
+            const nodeEl = document.createElement('div');
+            nodeEl.id = nodeId;
+            nodeEl.className = `node absolute bg-slate-900 rounded border border-slate-700 w-48 shadow-2xl transition-colors hover:border-slate-500`;
+            nodeEl.style.left = `${x}px`;
+            nodeEl.style.top = `${y}px`;
+
+            const accents = { extractor: 'bg-amber-500', assembler: 'bg-blue-500', splitter: 'bg-purple-500' };
+
+            nodeEl.innerHTML = `
+                <div class="h-1 w-full ${accents[type]}"></div>
+                <div class="p-3 relative">
+                    <button onclick="deleteNode('${nodeId}')" class="absolute top-2 right-2 text-slate-600 hover:text-red-500 transition">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                    <h3 class="font-bold text-[11px] text-slate-300 uppercase tracking-tighter">${nodeData.title}</h3>
+                    <p class="text-[9px] text-slate-600 mt-1 font-mono">${nodeId.toUpperCase()}</p>
+                </div>
+                <div class="flex justify-between p-2 border-t border-slate-800 bg-slate-950/50">
+                    <div class="flex flex-col items-center gap-1">
+                        <div class="port input-port" data-node="${nodeId}" data-type="input" onmousedown="startLink(event, '${nodeId}', 'input')" onmouseup="endLink(event, '${nodeId}', 'input')"></div>
+                        <span class="text-[7px] text-slate-600">INTAKE</span>
+                    </div>
+                    <div class="flex flex-col items-center gap-1">
+                        <div class="port output-port" data-node="${nodeId}" data-type="output" onmousedown="startLink(event, '${nodeId}', 'output')" onmouseup="endLink(event, '${nodeId}', 'output')"></div>
+                        <span class="text-[7px] text-slate-600">OUTPUT</span>
+                    </div>
+                </div>
+            `;
+
+            nodeEl.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('port') || e.target.closest('button')) return;
+                draggingNode = nodeData;
+                // Important: Calculate offset relative to the node's top-left in world space
+                dragOffset.x = (e.clientX / scale) - nodeData.x;
+                dragOffset.y = (e.clientY / scale) - nodeData.y;
+                nodeEl.style.zIndex = 100;
+                e.stopPropagation();
+            });
+
+            nodesContainer.appendChild(nodeEl);
+            showToast(`${type} module online`);
+        }
+
+        // --- Connection Logic ---
+
+        function startLink(e, nodeId, type) {
+            e.stopPropagation();
+            linkingPort = { nodeId, type };
+            activeLine.classList.remove('hidden');
+            updateActiveLine(e);
+        }
+
+        function endLink(e, nodeId, type) {
+            e.stopPropagation();
+            if (linkingPort && linkingPort.nodeId !== nodeId && linkingPort.type !== type) {
+                const from = linkingPort.type === 'output' ? linkingPort.nodeId : nodeId;
+                const to = linkingPort.type === 'input' ? linkingPort.nodeId : nodeId;
+                addConnection(from, to);
+            }
+            resetLinking();
+        }
+
+        function addConnection(fromId, toId) {
+            const exists = connections.some(c => c.from === fromId && c.to === toId);
+            if (exists) return;
+            const connId = `belt_${fromId}_${toId}`;
+            connections.push({ id: connId, from: fromId, to: toId });
+            renderConnections();
+        }
+
+        function removeConnection(connId) {
+            connections = connections.filter(c => c.id !== connId);
+            renderConnections();
+            showToast("Belt Dismantled");
+        }
+
+        function renderConnections() {
+            connectionsGroup.innerHTML = '';
+            connections.forEach(conn => {
+                const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                line.setAttribute('class', 'connection-line active');
+                line.setAttribute('id', conn.id);
+                // Disconnect on click
+                line.onclick = (e) => {
+                    e.stopPropagation();
+                    removeConnection(conn.id);
+                };
+                connectionsGroup.appendChild(line);
+            });
+            updateLines();
+        }
+
+        function updateLines() {
+            connections.forEach(conn => {
+                const line = document.getElementById(conn.id);
+                const fromNode = document.getElementById(conn.from);
+                const toNode = document.getElementById(conn.to);
+                if (!fromNode || !toNode) return;
+
+                const fromPort = fromNode.querySelector('.output-port');
+                const toPort = toNode.querySelector('.input-port');
+                const fromRect = fromPort.getBoundingClientRect();
+                const toRect = toPort.getBoundingClientRect();
+                const vRect = viewport.getBoundingClientRect();
+
+                // Get coordinates relative to the viewport container (world space)
+                const x1 = (fromRect.left - vRect.left) / scale + 7;
+                const y1 = (fromRect.top - vRect.top) / scale + 7;
+                const x2 = (toRect.left - vRect.left) / scale + 7;
+                const y2 = (toRect.top - vRect.top) / scale + 7;
+
+                line.setAttribute('d', calculateCurve(x1, y1, x2, y2));
+            });
+        }
+
+        function calculateCurve(x1, y1, x2, y2) {
+            const dx = Math.abs(x2 - x1) * 0.5;
+            return `M ${x1} ${y1} C ${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
+        }
+
+        function updateActiveLine(e) {
+            if (!linkingPort) return;
+            const node = document.getElementById(linkingPort.nodeId);
+            const port = node.querySelector(`.${linkingPort.type}-port`);
+            const pRect = port.getBoundingClientRect();
+            const vRect = viewport.getBoundingClientRect();
+
+            const x1 = (pRect.left - vRect.left) / scale + 7;
+            const y1 = (pRect.top - vRect.top) / scale + 7;
+            const x2 = (e.clientX - vRect.left) / scale;
+            const y2 = (e.clientY - vRect.top) / scale;
+
+            activeLine.setAttribute('d', calculateCurve(x1, y1, x2, y2));
+        }
+
+        function resetLinking() {
+            linkingPort = null;
+            activeLine.classList.add('hidden');
+        }
+
+        // --- Mouse Loop ---
+
+        window.addEventListener('mousemove', (e) => {
+            if (isPanning) {
+                panX += e.movementX;
+                panY += e.movementY;
+                updateViewportTransform();
+                return;
+            }
+
+            if (draggingNode) {
+                // Dragging in world space
+                const worldX = e.clientX / scale - dragOffset.x;
+                const worldY = e.clientY / scale - dragOffset.y;
+                
+                // Snap to 20px grid
+                const snappedX = Math.round(worldX / 20) * 20;
+                const snappedY = Math.round(worldY / 20) * 20;
+
+                draggingNode.x = snappedX;
+                draggingNode.y = snappedY;
+
+                const el = document.getElementById(draggingNode.id);
+                el.style.left = `${snappedX}px`;
+                el.style.top = `${snappedY}px`;
+                updateLines();
+            }
+
+            if (linkingPort) updateActiveLine(e);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isPanning = false;
+            canvas.style.cursor = 'default';
+            if (draggingNode) {
+                document.getElementById(draggingNode.id).style.zIndex = 10;
+                draggingNode = null;
+            }
+            if (!linkingPort) resetLinking();
+        });
+
+        // --- Utilities ---
+
+        function deleteNode(id) {
+            nodes = nodes.filter(n => n.id !== id);
+            connections = connections.filter(c => c.from !== id && c.to !== id);
+            const el = document.getElementById(id);
+            if (el) el.remove();
+            renderConnections();
+            showToast("Module Decommissioned");
+        }
+
+        function clearCanvas() {
+            nodes = [];
+            connections = [];
+            nodesContainer.innerHTML = '';
+            renderConnections();
+            showToast("Factory Purged");
+        }
+
+        function showToast(msg) {
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translate(-50%, 0)';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, 40px)';
+            }, 2000);
+        }
+
+        function exportJSON() {
+            const data = { factory_id: 'sector_7g', blueprint: { nodes, connections }, timestamp: Date.now() };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'blueprint.json';
+            a.click();
+            showToast("Blueprint Saved");
+        }
+
+        window.onload = () => {
+            updateViewportTransform();
+            createNode('extractor', 100, 200, 'ext_01');
+            createNode('assembler', 500, 200, 'asm_01');
+            addConnection('ext_01', 'asm_01');
+        };
+    </script>
+</body>
+</html>

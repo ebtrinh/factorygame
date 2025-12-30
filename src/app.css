@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --bg-grid: #0f172a;
+  --dot-color: #1e293b;
+}
+
+body {
+  overflow: hidden;
+  user-select: none;
+  background-color: #020617;
+}
+
+.canvas-grid {
+  background-color: var(--bg-grid);
+  background-image:
+    linear-gradient(var(--dot-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--dot-color) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.port {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: #475569;
+  border: 2px solid #0f172a;
+  transition: all 0.2s;
+  cursor: crosshair;
+}
+
+.port:hover {
+  transform: scale(1.2);
+  background: #f59e0b;
+  box-shadow: 0 0 10px #f59e0b;
+}
+
+.connection-line {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 6;
+  stroke-linecap: round;
+  cursor: pointer;
+  pointer-events: all;
+  transition: stroke 0.2s;
+}
+
+.connection-line:hover {
+  stroke: #ef4444 !important;
+}
+
+.connection-line.active {
+  stroke: #f59e0b;
+  stroke-dasharray: 8, 4;
+  animation: flow 1s linear infinite;
+}
+
+@keyframes flow {
+  to { stroke-dashoffset: -12; }
+}
+
+/* Industrial Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-radius: 4px;
+}
