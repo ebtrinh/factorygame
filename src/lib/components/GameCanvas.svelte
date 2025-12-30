@@ -5,6 +5,7 @@
   import { snapToGrid, screenToWorld, calculateCurvePath, getPortWorldPosition } from '$lib/utils/geometry';
   import Node from './Node.svelte';
   import ConnectionLayer from './ConnectionLayer.svelte';
+  import Minimap from './Minimap.svelte';
 
   let gameState = $state({ nodes: [], connections: [], viewport: { scale: 1, panX: 0, panY: 0 } });
 
@@ -17,6 +18,25 @@
 
   let canvasElement = $state(null);
   let viewportElement = $state(null);
+  let canvasSize = $state({ width: 800, height: 600 });
+
+  // Track canvas size for minimap
+  $effect(() => {
+    if (!canvasElement) return;
+
+    const updateSize = () => {
+      canvasSize = {
+        width: canvasElement.clientWidth,
+        height: canvasElement.clientHeight
+      };
+    };
+
+    updateSize();
+    const resizeObserver = new ResizeObserver(updateSize);
+    resizeObserver.observe(canvasElement);
+
+    return () => resizeObserver.disconnect();
+  });
 
   // Interaction state
   let draggingNode = $state(null);
@@ -151,7 +171,7 @@
     isPanning = false;
     if (canvasElement) canvasElement.style.cursor = 'default';
     draggingNode = null;
-    if (!linkingPort) resetLinking();
+    resetLinking(); // Always cancel any in-progress connection
   }
 
   function handleContextMenu(e) {
@@ -174,7 +194,7 @@
 <main
   bind:this={canvasElement}
   id="canvas"
-  class="flex-1 relative canvas-grid overflow-hidden outline-none"
+  class="flex-1 relative overflow-hidden outline-none bg-slate-950"
   tabindex="0"
   ondrop={handleDrop}
   ondragover={handleDragOver}
@@ -188,13 +208,15 @@
     class="absolute inset-0"
     style="transform: translate({gameState.viewport.panX}px, {gameState.viewport.panY}px) scale({gameState.viewport.scale}); transform-origin: 0 0; will-change: transform;"
   >
+    <!-- Grid background that moves with viewport -->
+    <div class="absolute canvas-grid" style="width: 10000px; height: 10000px; left: -5000px; top: -5000px;"></div>
     <ConnectionLayer
       connections={gameState.connections}
-      viewport={gameState.viewport}
+      nodes={gameState.nodes}
       {activeLine}
     />
 
-    <div id="nodes-container" class="absolute inset-0">
+    <div id="nodes-container" class="absolute inset-0" style="pointer-events: none;">
       {#each gameState.nodes as node (node.id)}
         <Node
           {node}
@@ -205,4 +227,11 @@
       {/each}
     </div>
   </div>
+
+  <Minimap
+    nodes={gameState.nodes}
+    connections={gameState.connections}
+    viewport={gameState.viewport}
+    {canvasSize}
+  />
 </main>

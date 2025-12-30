@@ -41,7 +41,7 @@
 <div
   id={node.id}
   class="node absolute bg-slate-900 rounded border border-slate-700 w-48 shadow-2xl transition-colors hover:border-slate-500 touch-none"
-  style="left: {node.x}px; top: {node.y}px; z-index: 10;"
+  style="left: {node.x}px; top: {node.y}px; z-index: 10; pointer-events: auto;"
   onmousedown={handleMouseDown}
   role="button"
   tabindex="0"

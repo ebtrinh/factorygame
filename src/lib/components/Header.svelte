@@ -24,6 +24,26 @@
   }
 
   let zoomPercent = $derived(Math.round(viewport.scale * 100));
+
+  function handleZoomChange(e) {
+    const newScale = parseFloat(e.target.value);
+    // Keep the center of the viewport in place when zooming via slider
+    gameStore.updateViewport({ scale: newScale });
+  }
+
+  function zoomIn() {
+    const newScale = Math.min(3, viewport.scale * 1.2);
+    gameStore.updateViewport({ scale: newScale });
+  }
+
+  function zoomOut() {
+    const newScale = Math.max(0.2, viewport.scale / 1.2);
+    gameStore.updateViewport({ scale: newScale });
+  }
+
+  function resetZoom() {
+    gameStore.setViewport(1, 0, 0);
+  }
 </script>
 
 <header class="bg-slate-900 border-b border-slate-700 px-6 py-3 flex justify-between items-center z-50 shadow-2xl">
@@ -40,9 +60,40 @@
   </div>
 
   <div class="flex gap-4 items-center">
-    <div class="flex items-center gap-2 bg-slate-800 px-3 py-1 rounded border border-slate-700">
-      <span class="text-[10px] text-slate-500 uppercase">Zoom</span>
-      <span class="text-xs font-bold text-amber-500 min-w-[40px]">{zoomPercent}%</span>
+    <div class="flex items-center gap-2 bg-slate-800 px-2 py-1 rounded border border-slate-700">
+      <button
+        onclick={zoomOut}
+        class="text-slate-400 hover:text-amber-500 transition p-1"
+        aria-label="Zoom out"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/>
+        </svg>
+      </button>
+      <input
+        type="range"
+        min="0.2"
+        max="3"
+        step="0.1"
+        value={viewport.scale}
+        oninput={handleZoomChange}
+        class="w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
+      />
+      <button
+        onclick={zoomIn}
+        class="text-slate-400 hover:text-amber-500 transition p-1"
+        aria-label="Zoom in"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+      </button>
+      <button
+        onclick={resetZoom}
+        class="text-[10px] text-slate-500 hover:text-amber-500 uppercase min-w-[40px] transition"
+      >
+        {zoomPercent}%
+      </button>
     </div>
     <div class="h-6 w-px bg-slate-700"></div>
     <button
